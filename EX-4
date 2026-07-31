@@ -1,0 +1,41 @@
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+int main() {
+    char plaintext[100], key[100];
+    char cipher[100];
+
+    int i, j = 0;
+
+    printf("Enter Plaintext: ");
+    scanf("%s", plaintext);
+
+    printf("Enter Key: ");
+    scanf("%s", key);
+
+    int keyLength = strlen(key);
+
+    for (i = 0; plaintext[i] != '\0'; i++) {
+
+        char p = toupper(plaintext[i]);
+        char k = toupper(key[j % keyLength]);
+
+        cipher[i] = ((p - 'A') + (k - 'A')) % 26 + 'A';
+
+        j++;
+    }
+
+    cipher[i] = '\0';
+
+    printf("\nEncrypted Text: %s\n", cipher);
+
+    return 0;
+}
+
+
+OUTPUT:
+Enter Plaintext: ATTACKKATDAWN
+Enter Key: K LEMON
+
+Encrypted Text: LXFOPVOMHQLAZ
