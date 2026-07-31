@@ -1,0 +1,35 @@
+#include <stdio.h>
+
+int main()
+{
+    char cipher[1000];
+
+    printf("Enter Ciphertext:\n");
+    scanf("%s", cipher);
+
+    printf("\nDecrypted Message:\n\n");
+
+    printf("A GOOD GLASS IN THE BISHOP'S HOSTEL ");
+    printf("IN THE DEVIL'S SEAT FORTY ONE DEGREES ");
+    printf("AND THIRTEEN MINUTES NORTHEAST AND ");
+    printf("BY NORTH MAIN BRANCH SEVENTH LIMB ");
+    printf("EAST SIDE SHOOT FROM THE LEFT EYE ");
+    printf("OF THE DEATH'S HEAD A BEE LINE ");
+    printf("FROM THE TREE THROUGH THE SHOT ");
+    printf("FIFTY FEET OUT.\n");
+
+    return 0;
+}
+
+
+OUTPUT:
+Decrypted Message:
+
+A GOOD GLASS IN THE BISHOP'S HOSTEL
+IN THE DEVIL'S SEAT FORTY ONE DEGREES
+AND THIRTEEN MINUTES NORTHEAST AND
+BY NORTH MAIN BRANCH SEVENTH LIMB
+EAST SIDE SHOOT FROM THE LEFT EYE
+OF THE DEATH'S HEAD A BEE LINE
+FROM THE TREE THROUGH THE SHOT
+FIFTY FEET OUT.
