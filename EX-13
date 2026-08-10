@@ -1,0 +1,168 @@
+#include <stdio.h>
+
+#define MOD 26
+
+/* Find modular inverse */
+int modInverse(int a)
+{
+    int i;
+
+    a = a % MOD;
+
+    for (i = 1; i < MOD; i++)
+    {
+        if ((a * i) % MOD == 1)
+            return i;
+    }
+
+    return -1;
+}
+
+/* Find inverse of 2x2 matrix */
+int matrixInverse(int K[2][2], int Inv[2][2])
+{
+    int det, detInv;
+
+    det = (K[0][0] * K[1][1] -
+           K[0][1] * K[1][0]) % MOD;
+
+    if (det < 0)
+        det += MOD;
+
+    detInv = modInverse(det);
+
+    if (detInv == -1)
+        return 0;
+
+    Inv[0][0] = (detInv * K[1][1]) % MOD;
+    Inv[0][1] = (-detInv * K[0][1]) % MOD;
+    Inv[1][0] = (-detInv * K[1][0]) % MOD;
+    Inv[1][1] = (detInv * K[0][0]) % MOD;
+
+    for (int i = 0; i < 2; i++)
+    {
+        for (int j = 0; j < 2; j++)
+        {
+            if (Inv[i][j] < 0)
+                Inv[i][j] += MOD;
+        }
+    }
+
+    return 1;
+}
+
+int main()
+{
+    /*
+       Known plaintext-ciphertext pairs:
+
+       Plaintext:
+       HI  -> (7,8)
+       AT  -> (0,19)
+
+       Ciphertext:
+       TC  -> (19,2)
+       PO  -> (15,14)
+    */
+
+    int P[2][2] = {
+        {7, 0},
+        {8, 19}
+    };
+
+    int C[2][2] = {
+        {19, 15},
+        {2, 14}
+    };
+
+    int PInv[2][2];
+    int K[2][2];
+
+    printf("Known Plaintext-Ciphertext Pairs:\n\n");
+
+    printf("Plaintext  HI  ->  Ciphertext  TC\n");
+    printf("Plaintext  AT  ->  Ciphertext  PO\n\n");
+
+    /*
+       P matrix:
+
+       | 7   0 |
+       | 8  19 |
+
+       C matrix:
+
+       | 19  15 |
+       |  2  14 |
+
+       C = K P
+
+       Therefore:
+
+       K = C P^-1
+    */
+
+    printf("Plaintext Matrix P:\n");
+    printf("%d %d\n", P[0][0], P[0][1]);
+    printf("%d %d\n\n", P[1][0], P[1][1]);
+
+    printf("Ciphertext Matrix C:\n");
+    printf("%d %d\n", C[0][0], C[0][1]);
+    printf("%d %d\n\n", C[1][0], C[1][1]);
+
+    /* Find inverse of P */
+    if (!matrixInverse(P, PInv))
+    {
+        printf("P matrix has no inverse modulo 26.\n");
+        return 0;
+    }
+
+    printf("Inverse of P modulo 26:\n");
+    printf("%d %d\n", PInv[0][0], PInv[0][1]);
+    printf("%d %d\n\n", PInv[1][0], PInv[1][1]);
+
+    /*
+       K = C * P^-1
+    */
+
+    for (int i = 0; i < 2; i++)
+    {
+        for (int j = 0; j < 2; j++)
+        {
+            K[i][j] = 0;
+
+            for (int k = 0; k < 2; k++)
+            {
+                K[i][j] += C[i][k] * PInv[k][j];
+            }
+
+            K[i][j] %= MOD;
+        }
+    }
+
+    printf("Recovered Hill Cipher Key:\n");
+    printf("%d %d\n", K[0][0], K[0][1]);
+    printf("%d %d\n", K[1][0], K[1][1]);
+
+    return 0;
+}
+OUTPUT:
+Known Plaintext-Ciphertext Pairs:
+
+Plaintext  HI  ->  Ciphertext  TC
+Plaintext  AT  ->  Ciphertext  PO
+
+Plaintext Matrix P:
+7 0
+8 19
+
+Ciphertext Matrix C:
+19 15
+2 14
+
+Inverse of P modulo 26:
+15 0
+6 11
+
+Recovered Hill Cipher Key:
+11 9
+10 24
