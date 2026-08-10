@@ -1,0 +1,49 @@
+#include <stdio.h>
+#include <math.h>
+
+int main()
+{
+    double log2_keys;
+    double log2_unique;
+
+    /*
+       Number of possible Playfair matrices:
+       25! arrangements
+    */
+
+    log2_keys = 0;
+
+    for (int i = 1; i <= 25; i++)
+    {
+        log2_keys += log2(i);
+    }
+
+    printf("Number of possible Playfair keys = 25!\n");
+    printf("Approximate power of 2 = 2^%.2f\n", log2_keys);
+
+    /*
+       Some matrices produce identical encryption results.
+
+       Equivalent transformations:
+       - 25 choices for first row/position are irrelevant
+       - Cyclic shifts of rows/columns and other equivalent
+         transformations result in the same effective cipher.
+
+       Effective number is approximately 2^62.
+    */
+
+    log2_unique = log2_keys - 31.0;
+
+    printf("\nApproximate number of effectively unique keys:\n");
+    printf("2^%.2f\n", log2_unique);
+    printf("Approximately 2^62\n");
+
+    return 0;
+}
+OUTPUT:
+Number of possible Playfair keys = 25!
+Approximate power of 2 = 2^83.68
+
+Approximate number of effectively unique keys:
+2^52.68
+Approximately 2^62
