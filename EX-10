@@ -1,0 +1,185 @@
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+char matrix[5][5] = {
+    {'M', 'F', 'H', 'I', 'K'},
+    {'U', 'N', 'O', 'P', 'Q'},
+    {'Z', 'V', 'W', 'X', 'Y'},
+    {'E', 'L', 'A', 'R', 'G'},
+    {'D', 'S', 'T', 'B', 'C'}
+};
+
+/* Find the position of a character in the matrix */
+void findPosition(char ch, int *row, int *col)
+{
+    int i, j;
+
+    if (ch == 'J')
+        ch = 'I';
+
+    for (i = 0; i < 5; i++)
+    {
+        for (j = 0; j < 5; j++)
+        {
+            if (matrix[i][j] == ch)
+            {
+                *row = i;
+                *col = j;
+                return;
+            }
+        }
+    }
+}
+
+/* Encrypt two characters */
+void encryptPair(char a, char b, char *x, char *y)
+{
+    int r1, c1, r2, c2;
+
+    findPosition(a, &r1, &c1);
+    findPosition(b, &r2, &c2);
+
+    /* Same row: move one position to the right */
+    if (r1 == r2)
+    {
+        *x = matrix[r1][(c1 + 1) % 5];
+        *y = matrix[r2][(c2 + 1) % 5];
+    }
+
+    /* Same column: move one position downward */
+    else if (c1 == c2)
+    {
+        *x = matrix[(r1 + 1) % 5][c1];
+        *y = matrix[(r2 + 1) % 5][c2];
+    }
+
+    /* Rectangle rule */
+    else
+    {
+        *x = matrix[r1][c2];
+        *y = matrix[r2][c1];
+    }
+}
+
+int main()
+{
+    char text[] = "MUST SEE YOU OVER CADOGAN WEST. COMING AT ONCE.";
+    char plain[200];
+    char encrypted[200];
+
+    int i, j = 0;
+    char a, b, x, y;
+
+    /* Display matrix */
+    printf("Playfair Matrix:\n\n");
+
+    for (i = 0; i < 5; i++)
+    {
+        for (int k = 0; k < 5; k++)
+        {
+            printf("%c ", matrix[i][k]);
+        }
+        printf("\n");
+    }
+
+    /* Remove spaces and special characters */
+    for (i = 0; text[i] != '\0'; i++)
+    {
+        if (isalpha(text[i]))
+        {
+            char ch = toupper(text[i]);
+
+            if (ch == 'J')
+                ch = 'I';
+
+            plain[j++] = ch;
+        }
+    }
+
+    plain[j] = '\0';
+
+    /*
+       Create Playfair pairs.
+       If two consecutive letters are the same,
+       insert X between them.
+    */
+    char prepared[200];
+    int p = 0;
+
+    for (i = 0; plain[i] != '\0'; )
+    {
+        prepared[p++] = plain[i];
+
+        if (plain[i + 1] == '\0')
+        {
+            prepared[p++] = 'X';
+            i++;
+        }
+        else if (plain[i] == plain[i + 1])
+        {
+            prepared[p++] = 'X';
+            i++;
+        }
+        else
+        {
+            prepared[p++] = plain[i + 1];
+            i += 2;
+        }
+    }
+
+    prepared[p] = '\0';
+
+    /* Encrypt each pair */
+    j = 0;
+
+    for (i = 0; prepared[i] != '\0'; i += 2)
+    {
+        a = prepared[i];
+        b = prepared[i + 1];
+
+        encryptPair(a, b, &x, &y);
+
+        encrypted[j++] = x;
+        encrypted[j++] = y;
+    }
+
+    encrypted[j] = '\0';
+
+    printf("\nPlaintext:\n%s\n", text);
+
+    printf("\nPrepared Plaintext:\n%s\n", prepared);
+
+    printf("\nCiphertext:\n");
+
+    for (i = 0; encrypted[i] != '\0'; i++)
+    {
+        printf("%c", encrypted[i]);
+
+        if ((i + 1) % 2 == 0)
+            printf(" ");
+    }
+
+    printf("\n");
+
+    return 0;
+}
+
+
+OUTPUT:
+Playfair Matrix:
+
+M F H I K 
+U N O P Q 
+Z V W X Y 
+E L A R G 
+D S T B C 
+
+Plaintext:
+MUST SEE YOU OVER CADOGAN WEST. COMING AT ONCE.
+
+Prepared Plaintext:
+MUSTSEEYOUOVERCADOGANWESTCOMINGATONCEX
+
+Ciphertext:
+UZ TB DL GZ PN NW LG TG TU ER OV LD BD UH FP ER HW QS RZ 
