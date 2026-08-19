@@ -1,0 +1,202 @@
+#include <stdio.h>
+#include <stdint.h>
+
+/* PC-1: 64-bit key -> 56-bit key */
+int PC1[56] = {
+    57,49,41,33,25,17,9,
+    1,58,50,42,34,26,18,
+    10,2,59,51,43,35,27,
+    19,11,3,60,52,44,36,
+    63,55,47,39,31,23,15,
+    7,62,54,46,38,30,22,
+    14,6,61,53,45,37,29,
+    21,13,5,28,20,12,4
+};
+
+/* PC-2: 56-bit C||D -> 48-bit subkey */
+int PC2[48] = {
+    14,17,11,24,1,5,
+    3,28,15,6,21,10,
+    23,19,12,4,26,8,
+    16,7,27,20,13,2,
+
+    41,52,31,37,47,55,
+    30,40,51,45,33,48,
+    44,49,39,56,34,53,
+    46,42,50,36,29,32
+};
+
+/* DES left shift schedule */
+int shifts[16] = {
+    1,1,2,2,2,2,2,2,
+    1,2,2,2,2,2,2,1
+};
+
+/* Generic permutation function */
+uint64_t permute(uint64_t input,
+                 int table[],
+                 int outputBits,
+                 int inputBits)
+{
+    uint64_t output = 0;
+
+    for (int i = 0; i < outputBits; i++)
+    {
+        output <<= 1;
+
+        output |=
+            (input >> (inputBits - table[i])) & 1;
+    }
+
+    return output;
+}
+
+/* Rotate a 28-bit value to the left */
+uint32_t leftRotate28(uint32_t value, int shift)
+{
+    return ((value << shift) |
+            (value >> (28 - shift))) & 0x0FFFFFFF;
+}
+
+int main()
+{
+    uint64_t key;
+    uint64_t permutedKey;
+
+    uint32_t C, D;
+    uint64_t subkey;
+
+    printf("DES SUBKEY GENERATION\n");
+    printf("---------------------\n");
+
+    printf("Enter 64-bit DES key in hexadecimal: ");
+    scanf("%llx", &key);
+
+    /*
+       Step 1:
+       Apply PC-1 to the 64-bit key.
+
+       64 bits -> 56 bits
+    */
+    permutedKey = permute(key, PC1, 56, 64);
+
+    /*
+       Step 2:
+       Divide the 56-bit key into two
+       disjoint 28-bit halves.
+    */
+    C = (permutedKey >> 28) & 0x0FFFFFFF;
+    D = permutedKey & 0x0FFFFFFF;
+
+    printf("\nAfter PC-1:\n");
+
+    printf("C0 = %07X\n", C);
+    printf("D0 = %07X\n", D);
+
+    printf("\nDES Round Keys:\n");
+
+    /*
+       Step 3:
+       Generate 16 subkeys.
+    */
+    for (int round = 0; round < 16; round++)
+    {
+        /* Left shift C and D */
+        C = leftRotate28(C, shifts[round]);
+        D = leftRotate28(D, shifts[round]);
+
+        /*
+           Combine C and D.
+
+           C occupies the first 28 bits.
+           D occupies the second 28 bits.
+        */
+        uint64_t CD =
+            ((uint64_t)C << 28) | D;
+
+        /*
+           PC-2 selects 48 bits.
+
+           First 24 selections come from C.
+           Last 24 selections come from D.
+        */
+        subkey = permute(CD, PC2, 48, 56);
+
+        printf("\nK%d = %012llX", round + 1, subkey);
+
+        /*
+           Display the two 24-bit portions.
+        */
+        printf("\n     First 24 bits  = %06llX",
+               subkey >> 24);
+
+        printf("\n     Second 24 bits = %06llX",
+               subkey & 0xFFFFFF);
+    }
+
+    printf("\n");
+
+    return 0;
+}
+
+
+
+OUTPUT:
+DES SUBKEY GENERATION
+---------------------
+Enter 64-bit DES key in hexadecimal: 133457799BBCDFF1
+
+After PC-1:
+C0 = F0CCAAF
+D0 = 556678F
+
+DES Round Keys:
+
+K1 = 1B02EFFC7072
+     First 24 bits  = 1B02EF
+     Second 24 bits = FC7072
+K2 = 79AED9DBC9E5
+     First 24 bits  = 79AED9
+     Second 24 bits = DBC9E5
+K3 = 55FC8A42CF99
+     First 24 bits  = 55FC8A
+     Second 24 bits = 42CF99
+K4 = 72ADD6DB351D
+     First 24 bits  = 72ADD6
+     Second 24 bits = DB351D
+K5 = 7CEC07EB53A8
+     First 24 bits  = 7CEC07
+     Second 24 bits = EB53A8
+K6 = 63A53E507B2F
+     First 24 bits  = 63A53E
+     Second 24 bits = 507B2F
+K7 = EC84B7F618BC
+     First 24 bits  = EC84B7
+     Second 24 bits = F618BC
+K8 = F78A3AC13BFB
+     First 24 bits  = F78A3A
+     Second 24 bits = C13BFB
+K9 = E0DBEBEDE781
+     First 24 bits  = E0DBEB
+     Second 24 bits = EDE781
+K10 = B1F347BA464F
+     First 24 bits  = B1F347
+     Second 24 bits = BA464F
+K11 = 215FD3DED386
+     First 24 bits  = 215FD3
+     Second 24 bits = DED386
+K12 = 7571F59467E9
+     First 24 bits  = 7571F5
+     Second 24 bits = 9467E9
+K13 = 97C5D1FABA41
+     First 24 bits  = 97C5D1
+     Second 24 bits = FABA41
+K14 = 5F43B7F2E73A
+     First 24 bits  = 5F43B7
+     Second 24 bits = F2E73A
+K15 = BF918D3D3F0A
+     First 24 bits  = BF918D
+     Second 24 bits = 3D3F0A
+K16 = CB3D8B0E17F5
+     First 24 bits  = CB3D8B
+     Second 24 bits = 0E17F5
