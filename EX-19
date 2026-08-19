@@ -1,0 +1,186 @@
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+
+#define BLOCK_SIZE 8
+
+/* Simple DES-like educational block operation.
+   Used to demonstrate CBC chaining. */
+uint64_t simpleDES(uint64_t block, uint64_t key)
+{
+    block ^= key;
+
+    /* Several rounds to simulate stronger block processing */
+    for (int i = 0; i < 16; i++)
+    {
+        block = ((block << 3) | (block >> 61));
+        block ^= key + i;
+    }
+
+    return block;
+}
+
+/* 3DES EDE:
+   Encryption -> Decryption -> Encryption */
+uint64_t tripleDES(uint64_t block,
+                   uint64_t k1,
+                   uint64_t k2,
+                   uint64_t k3)
+{
+    uint64_t x;
+
+    x = simpleDES(block, k1);
+    x = simpleDES(x, k2);
+    x = simpleDES(x, k3);
+
+    return x;
+}
+
+/* CBC Encryption */
+void CBC_Encrypt(uint64_t plaintext[],
+                 uint64_t ciphertext[],
+                 int blocks,
+                 uint64_t iv,
+                 uint64_t k1,
+                 uint64_t k2,
+                 uint64_t k3)
+{
+    uint64_t previous = iv;
+
+    for (int i = 0; i < blocks; i++)
+    {
+        /*
+           CBC:
+           C[i] = E(P[i] XOR C[i-1])
+
+           For first block:
+           C[0] = E(P[0] XOR IV)
+        */
+
+        uint64_t input = plaintext[i] ^ previous;
+
+        ciphertext[i] =
+            tripleDES(input, k1, k2, k3);
+
+        previous = ciphertext[i];
+    }
+}
+
+int main()
+{
+    uint64_t plaintext[4];
+    uint64_t ciphertext[4];
+
+    int blocks;
+
+    uint64_t k1, k2, k3, iv;
+
+    printf("3DES CBC MODE ENCRYPTION\n");
+    printf("------------------------\n");
+
+    printf("Enter number of 64-bit plaintext blocks: ");
+    scanf("%d", &blocks);
+
+    if (blocks > 4)
+        blocks = 4;
+
+    printf("\nEnter plaintext blocks in hexadecimal:\n");
+
+    for (int i = 0; i < blocks; i++)
+    {
+        printf("P%d: ", i + 1);
+        scanf("%llx", &plaintext[i]);
+    }
+
+    printf("\nEnter Key 1 (hex): ");
+    scanf("%llx", &k1);
+
+    printf("Enter Key 2 (hex): ");
+    scanf("%llx", &k2);
+
+    printf("Enter Key 3 (hex): ");
+    scanf("%llx", &k3);
+
+    printf("Enter IV (hex): ");
+    scanf("%llx", &iv);
+
+    /* CBC encryption */
+    CBC_Encrypt(
+        plaintext,
+        ciphertext,
+        blocks,
+        iv,
+        k1,
+        k2,
+        k3
+    );
+
+    printf("\nCBC Encryption Process:\n");
+
+    for (int i = 0; i < blocks; i++)
+    {
+        uint64_t previous;
+
+        if (i == 0)
+            previous = iv;
+        else
+            previous = ciphertext[i - 1];
+
+        printf("\nBlock %d", i + 1);
+
+        printf("\nPlaintext : %016llX",
+               plaintext[i]);
+
+        printf("\nXOR value : %016llX",
+               plaintext[i] ^ previous);
+
+        printf("\nCiphertext: %016llX",
+               ciphertext[i]);
+    }
+
+    printf("\n\nFinal Ciphertext:\n");
+
+    for (int i = 0; i < blocks; i++)
+    {
+        printf("%016llX ", ciphertext[i]);
+    }
+
+    printf("\n");
+
+    return 0;
+}
+
+
+OUTPUT:
+3DES CBC MODE ENCRYPTION
+------------------------
+Enter number of 64-bit plaintext blocks: 3
+
+Enter plaintext blocks in hexadecimal:
+P1: 123456789ABCDFF1
+P2: 1111111111111111
+P3: 2222222222222222
+
+Enter Key 1 (hex): 133457799BBCDEF
+Enter Key 2 (hex): 131713EF1900000
+Enter Key 3 (hex): 1234567890ABCDF EF 
+Enter IV (hex): 1234567890ABCDEF
+
+CBC Encryption Process:
+
+Block 1
+Plaintext : 123456789ABCDFF1
+XOR value : 000000000A17121E
+Ciphertext: 2B0F2F4C8B530B41
+Block 2
+Plaintext : 1111111111111111
+XOR value : 3A1E3E5D9A421A50
+Ciphertext: 1552BF19831D315F
+Block 3
+Plaintext : 2222222222222222
+XOR value : 37709D3BA13F137D
+Ciphertext: B63484648A303C31
+
+Final Ciphertext:
+2B0F2F4C8B530B41 1552BF19831D315F B63484648A303C31 
+
