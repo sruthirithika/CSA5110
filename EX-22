@@ -1,0 +1,421 @@
+#include <stdio.h>
+
+/* S-DES Tables */
+
+int P10[10] = {3,5,2,7,4,10,1,9,8,6};
+int P8[8]   = {6,3,7,4,8,5,10,9};
+
+int IP[8]    = {2,6,3,1,4,8,5,7};
+int IP_INV[8]= {4,1,3,5,7,2,8,6};
+
+int EP[8]    = {4,1,2,3,2,3,4,1};
+int P4[4]    = {2,4,3,1};
+
+/* S-Boxes */
+
+int S0[4][4] = {
+    {1,0,3,2},
+    {3,2,1,0},
+    {0,2,1,3},
+    {3,1,3,2}
+};
+
+int S1[4][4] = {
+    {0,1,2,3},
+    {2,0,1,3},
+    {3,0,1,0},
+    {2,1,0,3}
+};
+
+
+/* ---------- Utility Functions ---------- */
+
+void printBits(int a[], int n)
+{
+    for(int i = 0; i < n; i++)
+    {
+        printf("%d", a[i]);
+
+        if ((i + 1) % 4 == 0 && i != n - 1)
+            printf(" ");
+    }
+
+    printf("\n");
+}
+
+void permute(int input[], int output[],
+             int table[], int n)
+{
+    for(int i = 0; i < n; i++)
+        output[i] = input[table[i] - 1];
+}
+
+void leftShift(int input[], int output[], int shift)
+{
+    for(int i = 0; i < 5; i++)
+        output[i] = input[(i + shift) % 5];
+}
+
+void XOR(int a[], int b[], int result[], int n)
+{
+    for(int i = 0; i < n; i++)
+        result[i] = a[i] ^ b[i];
+}
+
+
+/* ---------- Generate S-DES Keys ---------- */
+
+void generateKeys(int key[], int K1[], int K2[])
+{
+    int temp[10];
+    int left[5], right[5];
+    int ls1[5], rs1[5];
+    int ls2[5], rs2[5];
+    int combined[10];
+
+    /* P10 */
+    permute(key, temp, P10, 10);
+
+    for(int i = 0; i < 5; i++)
+    {
+        left[i] = temp[i];
+        right[i] = temp[i + 5];
+    }
+
+    /* LS-1 */
+    leftShift(left, ls1, 1);
+    leftShift(right, rs1, 1);
+
+    for(int i = 0; i < 5; i++)
+    {
+        combined[i] = ls1[i];
+        combined[i + 5] = rs1[i];
+    }
+
+    /* K1 */
+    permute(combined, K1, P8, 8);
+
+    /* LS-2 */
+    leftShift(ls1, ls2, 2);
+    leftShift(rs1, rs2, 2);
+
+    for(int i = 0; i < 5; i++)
+    {
+        combined[i] = ls2[i];
+        combined[i + 5] = rs2[i];
+    }
+
+    /* K2 */
+    permute(combined, K2, P8, 8);
+}
+
+
+/* ---------- S-Box Function ---------- */
+
+void SBox(int input[], int output[])
+{
+    int row, col, value;
+
+    /* S0 */
+
+    row = input[0] * 2 + input[3];
+    col = input[1] * 2 + input[2];
+
+    value = S0[row][col];
+
+    output[0] = value / 2;
+    output[1] = value % 2;
+
+    /* S1 */
+
+    row = input[4] * 2 + input[7];
+    col = input[5] * 2 + input[6];
+
+    value = S1[row][col];
+
+    output[2] = value / 2;
+    output[3] = value % 2;
+}
+
+
+/* ---------- F Function ---------- */
+
+void FFunction(int right[], int key[],
+               int result[])
+{
+    int expanded[8];
+    int xored[8];
+    int sboxOutput[4];
+    int p4[4];
+
+    /* Expansion permutation */
+    permute(right, expanded, EP, 8);
+
+    /* XOR with key */
+    XOR(expanded, key, xored, 8);
+
+    /* S-Boxes */
+    SBox(xored, sboxOutput);
+
+    /* P4 */
+    permute(sboxOutput, p4, P4, 4);
+
+    for(int i = 0; i < 4; i++)
+        result[i] = p4[i];
+}
+
+
+/* ---------- S-DES Encryption ---------- */
+
+void SDES_Encrypt(int plaintext[],
+                  int ciphertext[],
+                  int K1[], int K2[])
+{
+    int ip[8];
+    int left[4], right[4];
+    int f[4];
+    int temp[4];
+    int swapped[8];
+    int final[8];
+
+    /* Initial permutation */
+    permute(plaintext, ip, IP, 8);
+
+    for(int i = 0; i < 4; i++)
+    {
+        left[i] = ip[i];
+        right[i] = ip[i + 4];
+    }
+
+    /* Round 1 */
+    FFunction(right, K1, f);
+
+    for(int i = 0; i < 4; i++)
+        temp[i] = left[i] ^ f[i];
+
+    /* Swap */
+    for(int i = 0; i < 4; i++)
+    {
+        swapped[i] = right[i];
+        swapped[i + 4] = temp[i];
+    }
+
+    /* Round 2 */
+    for(int i = 0; i < 4; i++)
+    {
+        left[i] = swapped[i];
+        right[i] = swapped[i + 4];
+    }
+
+    FFunction(right, K2, f);
+
+    for(int i = 0; i < 4; i++)
+        temp[i] = left[i] ^ f[i];
+
+    for(int i = 0; i < 4; i++)
+    {
+        swapped[i] = temp[i];
+        swapped[i + 4] = right[i];
+    }
+
+    /* Final permutation */
+    permute(swapped, final, IP_INV, 8);
+
+    for(int i = 0; i < 8; i++)
+        ciphertext[i] = final[i];
+}
+
+
+/* ---------- S-DES Decryption ---------- */
+
+void SDES_Decrypt(int ciphertext[],
+                  int plaintext[],
+                  int K1[], int K2[])
+{
+    /*
+       Decryption uses K2 first and K1 second.
+    */
+
+    SDES_Encrypt(ciphertext, plaintext, K2, K1);
+}
+
+
+/* ---------- CBC Encryption ---------- */
+
+void CBC_Encrypt(int plaintext[],
+                 int ciphertext[],
+                 int blocks,
+                 int IV[],
+                 int K1[],
+                 int K2[])
+{
+    int previous[8];
+    int xored[8];
+
+    for(int i = 0; i < 8; i++)
+        previous[i] = IV[i];
+
+    for(int block = 0; block < blocks; block++)
+    {
+        /* P(i) XOR C(i-1) */
+        XOR(&plaintext[block * 8],
+            previous,
+            xored,
+            8);
+
+        /* S-DES encryption */
+        SDES_Encrypt(xored,
+                     &ciphertext[block * 8],
+                     K1,
+                     K2);
+
+        /* Current ciphertext becomes next feedback */
+        for(int i = 0; i < 8; i++)
+            previous[i] = ciphertext[block * 8 + i];
+    }
+}
+
+
+/* ---------- CBC Decryption ---------- */
+
+void CBC_Decrypt(int ciphertext[],
+                 int plaintext[],
+                 int blocks,
+                 int IV[],
+                 int K1[],
+                 int K2[])
+{
+    int previous[8];
+    int decrypted[8];
+
+    for(int i = 0; i < 8; i++)
+        previous[i] = IV[i];
+
+    for(int block = 0; block < blocks; block++)
+    {
+        /* S-DES decryption */
+        SDES_Decrypt(&ciphertext[block * 8],
+                     decrypted,
+                     K1,
+                     K2);
+
+        /* P(i) = D(C(i)) XOR C(i-1) */
+        XOR(decrypted,
+            previous,
+            &plaintext[block * 8],
+            8);
+
+        /* Update feedback */
+        for(int i = 0; i < 8; i++)
+            previous[i] = ciphertext[block * 8 + i];
+    }
+}
+
+
+/* ---------- Main ---------- */
+
+int main()
+{
+    /*
+       Given test data:
+
+       IV        = 1010 1010
+       Plaintext = 0000 0001 0010 0011
+       Key       = 01111 11101
+
+       Expected Ciphertext:
+       1111 0100 0000 1011
+    */
+
+    int key[10] = {
+        0,1,1,1,1,1,1,1,0,1
+    };
+
+    int IV[8] = {
+        1,0,1,0,1,0,1,0
+    };
+
+    int plaintext[16] = {
+        0,0,0,0,0,0,0,1,
+        0,0,1,0,0,0,1,1
+    };
+
+    int ciphertext[16];
+    int decrypted[16];
+
+    int K1[8], K2[8];
+
+    printf("S-DES CBC MODE\n");
+    printf("====================\n");
+
+    printf("\nKey       : ");
+    printBits(key, 10);
+
+    printf("IV        : ");
+    printBits(IV, 8);
+
+    printf("Plaintext : ");
+    printBits(plaintext, 16);
+
+    /* Generate S-DES keys */
+    generateKeys(key, K1, K2);
+
+    printf("\nGenerated Keys:\n");
+
+    printf("K1        : ");
+    printBits(K1, 8);
+
+    printf("K2        : ");
+    printBits(K2, 8);
+
+    /* CBC Encryption */
+    CBC_Encrypt(
+        plaintext,
+        ciphertext,
+        2,
+        IV,
+        K1,
+        K2
+    );
+
+    printf("\nCBC Encryption:\n");
+
+    printf("Ciphertext: ");
+    printBits(ciphertext, 16);
+
+    /* CBC Decryption */
+    CBC_Decrypt(
+        ciphertext,
+        decrypted,
+        2,
+        IV,
+        K1,
+        K2
+    );
+
+    printf("\nCBC Decryption:\n");
+
+    printf("Decrypted : ");
+    printBits(decrypted, 16);
+
+    return 0;
+}
+
+OUTPUT:
+
+S-DES CBC MODE
+====================
+
+Key       : 0111 1111 01
+IV        : 1010 1010
+Plaintext : 0000 0001 0010 0011
+
+Generated Keys:
+K1        : 0101 1111
+K2        : 1111 1100
+
+CBC Encryption:
+Ciphertext: 1111 0100 0000 1011
+
+CBC Decryption:
+Decrypted : 0000 0001 0010 0011
