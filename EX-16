@@ -1,0 +1,297 @@
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+#include <stdlib.h>
+
+#define MAX 1000
+#define ALPHA 26
+#define MAX_RESULTS 10
+
+/* English letter frequencies */
+double freq[26] = {
+    8.167, 1.492, 2.782, 4.253, 12.702, 2.228, 2.015,
+    6.094, 6.966, 0.153, 0.772, 4.025, 2.406, 6.749,
+    7.507, 1.929, 0.095, 5.987, 6.327, 9.056, 2.758,
+    0.978, 2.360, 0.150, 1.974, 0.074
+};
+
+/* Common English words */
+char *commonWords[] = {
+    "THE", "OF", "AND", "TO", "IN", "IS", "YOU",
+    "THAT", "IT", "HE", "WAS", "FOR", "ON", "ARE",
+    "AS", "WITH", "HIS", "THEY", "I", "AT", "BE",
+    "THIS", "HAVE", "FROM", "OR", "ONE", "HAD",
+    "BY", "WORD", "BUT", "NOT", "WHAT", "ALL",
+    "WERE", "WE", "WHEN", "YOUR", "CAN", "SAID"
+};
+
+#define WORD_COUNT (sizeof(commonWords) / sizeof(commonWords[0]))
+
+typedef struct {
+    char text[MAX];
+    double score;
+} Candidate;
+
+/* Count letter frequencies */
+void countFrequency(char text[], int count[])
+{
+    int i;
+
+    for (i = 0; i < ALPHA; i++)
+        count[i] = 0;
+
+    for (i = 0; text[i] != '\0'; i++)
+    {
+        if (isalpha(text[i]))
+            count[toupper(text[i]) - 'A']++;
+    }
+}
+
+/* Sort letters according to frequency */
+void sortByFrequency(int count[], int order[])
+{
+    int i, j, temp;
+
+    for (i = 0; i < ALPHA; i++)
+        order[i] = i;
+
+    for (i = 0; i < ALPHA - 1; i++)
+    {
+        for (j = i + 1; j < ALPHA; j++)
+        {
+            if (count[order[i]] < count[order[j]])
+            {
+                temp = order[i];
+                order[i] = order[j];
+                order[j] = temp;
+            }
+        }
+    }
+}
+
+/* Calculate frequency-based score */
+double frequencyScore(char text[])
+{
+    int count[26];
+    int total = 0;
+    double score = 0.0;
+    int i;
+
+    countFrequency(text, count);
+
+    for (i = 0; i < 26; i++)
+        total += count[i];
+
+    if (total == 0)
+        return 999999;
+
+    for (i = 0; i < 26; i++)
+    {
+        double observed =
+            ((double)count[i] / total) * 100.0;
+
+        score += (observed - freq[i]) *
+                 (observed - freq[i]);
+    }
+
+    return score;
+}
+
+/* Check whether candidate contains a common word */
+int commonWordScore(char text[])
+{
+    char copy[MAX];
+    char *word;
+    int score = 0;
+    int i;
+
+    strcpy(copy, text);
+
+    word = strtok(copy, " ");
+
+    while (word != NULL)
+    {
+        for (i = 0; i < WORD_COUNT; i++)
+        {
+            if (strcmp(word, commonWords[i]) == 0)
+                score += 20;
+        }
+
+        word = strtok(NULL, " ");
+    }
+
+    return score;
+}
+
+/* Decrypt using substitution key */
+void decrypt(char cipher[], char plain[], int key[])
+{
+    int i;
+
+    for (i = 0; cipher[i] != '\0'; i++)
+    {
+        if (isalpha(cipher[i]))
+        {
+            int c = toupper(cipher[i]) - 'A';
+
+            plain[i] = key[c] + 'A';
+        }
+        else
+        {
+            plain[i] = cipher[i];
+        }
+    }
+
+    plain[i] = '\0';
+}
+
+/* Generate candidate keys using frequency ordering */
+void generateKey(int cipherOrder[], int key[], int variation)
+{
+    int i;
+
+    /*
+       Standard English frequency order:
+       E T A O I N S H R D L C U M W F G Y P B V K J X Q Z
+    */
+
+    int englishOrder[26] = {
+        4,19,0,14,8,13,18,7,17,3,11,2,20,
+        12,22,5,6,24,15,1,21,10,9,23,16,25
+    };
+
+    for (i = 0; i < 26; i++)
+        key[cipherOrder[i]] = englishOrder[(i + variation) % 26];
+}
+
+/* Sort candidate results */
+void sortCandidates(Candidate candidates[], int n)
+{
+    int i, j;
+    Candidate temp;
+
+    for (i = 0; i < n - 1; i++)
+    {
+        for (j = i + 1; j < n; j++)
+        {
+            if (candidates[i].score > candidates[j].score)
+            {
+                temp = candidates[i];
+                candidates[i] = candidates[j];
+                candidates[j] = temp;
+            }
+        }
+    }
+}
+
+int main()
+{
+    char ciphertext[MAX];
+    char plaintext[MAX];
+
+    int count[26];
+    int order[26];
+    int key[26];
+
+    int top;
+    int i;
+
+    Candidate candidates[MAX_RESULTS];
+
+    printf("MONOALPHABETIC SUBSTITUTION CIPHER\n");
+    printf("LETTER FREQUENCY ATTACK\n");
+    printf("------------------------------------\n");
+
+    printf("\nEnter ciphertext:\n");
+    fgets(ciphertext, MAX, stdin);
+
+    ciphertext[strcspn(ciphertext, "\n")] = '\0';
+
+    printf("\nHow many possible plaintexts do you want? ");
+    scanf("%d", &top);
+
+    if (top < 1)
+        top = 1;
+
+    if (top > MAX_RESULTS)
+        top = MAX_RESULTS;
+
+    /* Count ciphertext frequencies */
+    countFrequency(ciphertext, count);
+
+    /* Sort ciphertext letters by frequency */
+    sortByFrequency(count, order);
+
+    /*
+       Generate several frequency-based
+       candidate substitutions.
+    */
+    for (i = 0; i < top; i++)
+    {
+        generateKey(order, key, i);
+
+        decrypt(ciphertext, plaintext, key);
+
+        strcpy(candidates[i].text, plaintext);
+
+        /*
+           Lower frequency error = better.
+           Common English words improve the ranking.
+        */
+        candidates[i].score =
+            frequencyScore(plaintext)
+            - commonWordScore(plaintext);
+    }
+
+    /* Sort results */
+    sortCandidates(candidates, top);
+
+    printf("\nTOP %d POSSIBLE PLAINTEXTS\n", top);
+    printf("==========================\n");
+
+    for (i = 0; i < top; i++)
+    {
+        printf("\nRank %d\n", i + 1);
+        printf("Score     : %.2f\n",
+               candidates[i].score);
+        printf("Plaintext : %s\n",
+               candidates[i].text);
+    }
+
+    return 0;
+}
+
+
+
+OUTPUT:
+MONOALPHABETIC SUBSTITUTION CIPHER
+LETTER FREQUENCY ATTACK
+------------------------------------
+
+Enter ciphertext:
+QEB CUH RIT HJKL  BOP
+
+How many possible plaintexts do you want? ^[[A    5
+
+TOP 5 POSSIBLE PLAINTEXTS
+==========================
+
+Rank 1
+Score     : 97.66
+Plaintext : DAE OUT LIC TNS EHR
+
+Rank 2
+Score     : 295.41
+Plaintext : LOT IMA CNU ASH TRD
+
+Rank 3
+Score     : 405.34
+Plaintext : CIA NWO USM OHR ADL
+
+Rank 4
+Score     : 500.54
+Plaintext : UNO SFI MHW IRD OLC
+
+Rank 5
+Score     : 583.88
+Plaintext : MSI HGN WRF NDL ICU
