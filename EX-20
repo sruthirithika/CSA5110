@@ -1,0 +1,159 @@
+#include <stdio.h>
+#include <stdint.h>
+
+/* Simple educational block encryption */
+uint32_t encrypt(uint32_t block, uint32_t key)
+{
+    return block ^ key;
+}
+
+/* Simple educational block decryption */
+uint32_t decrypt(uint32_t block, uint32_t key)
+{
+    return block ^ key;
+}
+
+int main()
+{
+    uint32_t key = 0xAAAA;
+
+    uint32_t P[4] = {
+        0x1111,
+        0x2222,
+        0x3333,
+        0x4444
+    };
+
+    uint32_t IV = 0x5555;
+
+    uint32_t C_ECB[4];
+    uint32_t C_CBC[4];
+
+    uint32_t D_ECB[4];
+    uint32_t D_CBC[4];
+
+    int i;
+
+    printf("ECB AND CBC ERROR PROPAGATION\n");
+    printf("==============================\n");
+
+    /* ---------------- ECB ENCRYPTION ---------------- */
+
+    for (i = 0; i < 4; i++)
+    {
+        C_ECB[i] = encrypt(P[i], key);
+    }
+
+    /* Introduce an error in C1 */
+    C_ECB[0] ^= 0x0001;
+
+    /* ECB Decryption */
+    for (i = 0; i < 4; i++)
+    {
+        D_ECB[i] = decrypt(C_ECB[i], key);
+    }
+
+    printf("\nECB MODE\n");
+    printf("--------\n");
+
+    printf("Original Plaintext:\n");
+
+    for (i = 0; i < 4; i++)
+        printf("P%d = %04X\n", i + 1, P[i]);
+
+    printf("\nAfter error in C1:\n");
+
+    for (i = 0; i < 4; i++)
+        printf("P%d = %04X\n", i + 1, D_ECB[i]);
+
+    printf("\nObservation:\n");
+    printf("Only P1 is affected.\n");
+
+
+    /* ---------------- CBC ENCRYPTION ---------------- */
+
+    uint32_t previous = IV;
+
+    for (i = 0; i < 4; i++)
+    {
+        C_CBC[i] = encrypt(P[i] ^ previous, key);
+
+        previous = C_CBC[i];
+    }
+
+    /* Introduce an error in transmitted C1 */
+    C_CBC[0] ^= 0x0001;
+
+    /* CBC Decryption */
+
+    previous = IV;
+
+    for (i = 0; i < 4; i++)
+    {
+        D_CBC[i] =
+            decrypt(C_CBC[i], key) ^ previous;
+
+        previous = C_CBC[i];
+    }
+
+    printf("\nCBC MODE\n");
+    printf("--------\n");
+
+    printf("Original Plaintext:\n");
+
+    for (i = 0; i < 4; i++)
+        printf("P%d = %04X\n", i + 1, P[i]);
+
+    printf("\nAfter error in C1:\n");
+
+    for (i = 0; i < 4; i++)
+        printf("P%d = %04X\n", i + 1, D_CBC[i]);
+
+    printf("\nObservation:\n");
+    printf("P1 is completely corrupted.\n");
+    printf("P2 has a corresponding bit error.\n");
+    printf("P3 and P4 are recovered correctly.\n");
+
+    return 0;
+
+
+
+OUTPUT:
+ECB AND CBC ERROR PROPAGATION
+==============================
+
+ECB MODE
+--------
+Original Plaintext:
+P1 = 1111
+P2 = 2222
+P3 = 3333
+P4 = 4444
+
+After error in C1:
+P1 = 1110
+P2 = 2222
+P3 = 3333
+P4 = 4444
+
+Observation:
+Only P1 is affected.
+
+CBC MODE
+--------
+Original Plaintext:
+P1 = 1111
+P2 = 2222
+P3 = 3333
+P4 = 4444
+
+After error in C1:
+P1 = 1110
+P2 = 2223
+P3 = 3333
+P4 = 4444
+
+Observation:
+P1 is completely corrupted.
+P2 has a corresponding bit error.
+P3 and P4 are recovered correctly.
