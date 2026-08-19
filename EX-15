@@ -1,0 +1,217 @@
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+#define MAX 500
+#define ALPHABET 26
+#define MAX_RESULTS 26
+
+/* Approximate English letter frequencies */
+double englishFreq[26] = {
+    8.2, 1.5, 2.8, 4.3, 12.7, 2.2, 2.0,
+    6.1, 7.0, 0.8, 0.8, 4.0, 2.4, 6.7,
+    7.5, 1.9, 0.1, 6.0, 6.3, 9.1, 2.8,
+    1.0, 2.4, 0.2, 2.0, 0.1
+};
+
+typedef struct {
+    int shift;
+    double score;
+    char plaintext[MAX];
+} Result;
+
+/* Calculate frequency score using chi-square */
+double calculateScore(char text[])
+{
+    int count[26] = {0};
+    int total = 0;
+    double chi = 0.0;
+
+    int i;
+
+    for (i = 0; text[i] != '\0'; i++)
+    {
+        if (isalpha(text[i]))
+        {
+            count[toupper(text[i]) - 'A']++;
+            total++;
+        }
+    }
+
+    if (total == 0)
+        return 999999;
+
+    for (i = 0; i < 26; i++)
+    {
+        double expected = (englishFreq[i] / 100.0) * total;
+
+        if (expected > 0)
+        {
+            double difference = count[i] - expected;
+            chi += (difference * difference) / expected;
+        }
+    }
+
+    return chi;
+}
+
+/* Decrypt using a particular shift */
+void decrypt(char cipher[], char plain[], int shift)
+{
+    int i;
+
+    for (i = 0; cipher[i] != '\0'; i++)
+    {
+        if (isalpha(cipher[i]))
+        {
+            char base = isupper(cipher[i]) ? 'A' : 'a';
+
+            plain[i] =
+                (cipher[i] - base - shift + 26) % 26 + base;
+        }
+        else
+        {
+            plain[i] = cipher[i];
+        }
+    }
+
+    plain[i] = '\0';
+}
+
+/* Sort results according to score */
+void sortResults(Result results[], int n)
+{
+    int i, j;
+    Result temp;
+
+    for (i = 0; i < n - 1; i++)
+    {
+        for (j = i + 1; j < n; j++)
+        {
+            if (results[i].score > results[j].score)
+            {
+                temp = results[i];
+                results[i] = results[j];
+                results[j] = temp;
+            }
+        }
+    }
+}
+
+int main()
+{
+    char ciphertext[MAX];
+    char temp[MAX];
+
+    Result results[MAX_RESULTS];
+
+    int n;
+    int i;
+
+    printf("LETTER FREQUENCY ATTACK ON ADDITIVE CIPHER\n");
+    printf("-------------------------------------------\n");
+
+    printf("Enter ciphertext: ");
+    fgets(ciphertext, MAX, stdin);
+
+    ciphertext[strcspn(ciphertext, "\n")] = '\0';
+
+    printf("How many possible plaintexts do you want? ");
+    scanf("%d", &n);
+
+    if (n < 1)
+        n = 1;
+
+    if (n > 26)
+        n = 26;
+
+    /* Try all 26 possible shifts */
+    for (i = 0; i < 26; i++)
+    {
+        decrypt(ciphertext, temp, i);
+
+        results[i].shift = i;
+
+        strcpy(results[i].plaintext, temp);
+
+        results[i].score = calculateScore(temp);
+    }
+
+    /* Sort from most likely to least likely */
+    sortResults(results, 26);
+
+    printf("\nTOP %d POSSIBLE PLAINTEXTS\n", n);
+    printf("==========================\n");
+
+    for (i = 0; i < n; i++)
+    {
+        printf("\nRank %d\n", i + 1);
+        printf("Shift      : %d\n", results[i].shift);
+        printf("Score      : %.2f\n", results[i].score);
+        printf("Plaintext  : %s\n", results[i].plaintext);
+    }
+
+    return 0;
+}
+
+
+
+
+OUTPUT:
+LETTER FREQUENCY ATTACK ON ADDITIVE CIPHER
+-------------------------------------------
+Enter ciphertext: KHOOR ZROUG
+How many possible plaintexts do you want? 10
+
+TOP 10 POSSIBLE PLAINTEXTS
+==========================
+
+Rank 1
+Shift      : 6
+Score      : 24.05
+Plaintext  : EBIIL TLIOA
+
+Rank 2
+Shift      : 14
+Score      : 24.72
+Plaintext  : WTAAD LDAGS
+
+Rank 3
+Shift      : 3
+Score      : 28.51
+Plaintext  : HELLO WOLRD
+
+Rank 4
+Shift      : 25
+Score      : 60.60
+Plaintext  : LIPPS ASPVH
+
+Rank 5
+Shift      : 12
+Score      : 61.91
+Plaintext  : YVCCF NFCIU
+
+Rank 6
+Shift      : 22
+Score      : 68.03
+Plaintext  : OLSSV DVSYK
+
+Rank 7
+Shift      : 10
+Score      : 76.88
+Plaintext  : AXEEH PHEKW
+
+Rank 8
+Shift      : 23
+Score      : 99.44
+Plaintext  : NKRRU CURXJ
+
+Rank 9
+Shift      : 2
+Score      : 106.99
+Plaintext  : IFMMP XPMSE
+
+Rank 10
+Shift      : 13
+Score      : 113.72
+Plaintext  : XUBBE MEBHT
