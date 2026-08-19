@@ -1,0 +1,214 @@
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+
+#define BLOCK_SIZE 8
+
+/* Simple educational block cipher */
+uint8_t encryptBlock(uint8_t block, uint8_t key)
+{
+    return block ^ key;
+}
+
+uint8_t decryptBlock(uint8_t block, uint8_t key)
+{
+    return block ^ key;
+}
+
+/* -------------------------------------------------
+   Padding: 1 followed by 0s
+   Always add padding block if message is complete
+   ------------------------------------------------- */
+
+int addPadding(uint8_t data[], int len)
+{
+    int padding;
+
+    padding = BLOCK_SIZE - (len % BLOCK_SIZE);
+
+    /* If already complete, add a full block */
+    if (padding == 0)
+        padding = BLOCK_SIZE;
+
+    data[len] = 0x80;   /* 10000000 */
+
+    for (int i = 1; i < padding; i++)
+        data[len + i] = 0x00;
+
+    return len + padding;
+}
+
+/* ---------------- ECB ---------------- */
+
+void ECB_Encrypt(uint8_t plaintext[],
+                 uint8_t ciphertext[],
+                 int len,
+                 uint8_t key)
+{
+    for (int i = 0; i < len; i++)
+    {
+        ciphertext[i] =
+            encryptBlock(plaintext[i], key);
+    }
+}
+
+/* ---------------- CBC ---------------- */
+
+void CBC_Encrypt(uint8_t plaintext[],
+                 uint8_t ciphertext[],
+                 int len,
+                 uint8_t key,
+                 uint8_t IV)
+{
+    uint8_t previous = IV;
+
+    for (int i = 0; i < len; i++)
+    {
+        uint8_t x = plaintext[i] ^ previous;
+
+        ciphertext[i] =
+            encryptBlock(x, key);
+
+        previous = ciphertext[i];
+    }
+}
+
+/* ---------------- CFB ---------------- */
+
+void CFB_Encrypt(uint8_t plaintext[],
+                 uint8_t ciphertext[],
+                 int len,
+                 uint8_t key,
+                 uint8_t IV)
+{
+    uint8_t feedback = IV;
+
+    for (int i = 0; i < len; i++)
+    {
+        uint8_t encryptedFeedback =
+            encryptBlock(feedback, key);
+
+        ciphertext[i] =
+            plaintext[i] ^ encryptedFeedback;
+
+        feedback = ciphertext[i];
+    }
+}
+
+/* Display hexadecimal data */
+
+void printHex(uint8_t data[], int len)
+{
+    for (int i = 0; i < len; i++)
+        printf("%02X ", data[i]);
+
+    printf("\n");
+}
+
+int main()
+{
+    uint8_t plaintext[200];
+    uint8_t ecb[200];
+    uint8_t cbc[200];
+    uint8_t cfb[200];
+
+    uint8_t key = 0xAA;
+    uint8_t IV = 0x55;
+
+    int len;
+    int paddedLen;
+
+    printf("ECB, CBC AND CFB MODES\n");
+    printf("======================\n");
+
+    printf("Enter plaintext: ");
+
+    fgets((char *)plaintext, sizeof(plaintext), stdin);
+
+    len = strlen((char *)plaintext);
+
+    /* Remove newline */
+    if (plaintext[len - 1] == '\n')
+    {
+        plaintext[len - 1] = '\0';
+        len--;
+    }
+
+    printf("\nOriginal plaintext:\n%s\n", plaintext);
+
+    /*
+       Add padding.
+
+       0x80 = binary 10000000
+       followed by 00 bytes.
+    */
+
+    paddedLen = addPadding(plaintext, len);
+
+    printf("\nPadded plaintext (hex):\n");
+    printHex(plaintext, paddedLen);
+
+    /* ECB */
+    ECB_Encrypt(
+        plaintext,
+        ecb,
+        paddedLen,
+        key
+    );
+
+    /* CBC */
+    CBC_Encrypt(
+        plaintext,
+        cbc,
+        paddedLen,
+        key,
+        IV
+    );
+
+    /* CFB */
+    CFB_Encrypt(
+        plaintext,
+        cfb,
+        paddedLen,
+        key,
+        IV
+    );
+
+    printf("\nECB Ciphertext:\n");
+    printHex(ecb, paddedLen);
+
+    printf("\nCBC Ciphertext:\n");
+    printHex(cbc, paddedLen);
+
+    printf("\nCFB Ciphertext:\n");
+    printHex(cfb, paddedLen);
+
+    printf("\nKey = %02X\n", key);
+    printf("IV  = %02X\n", IV);
+
+    return 0;
+}
+
+
+OUTPUT:
+ECB, CBC AND CFB MODES
+======================
+Enter plaintext: ECB CBC AND CFB MODES
+
+Original plaintext:
+ECB CBC AND CFB MODES
+
+Padded plaintext (hex):
+45 43 42 20 43 42 43 20 41 4E 44 20 43 46 42 20 4D 4F 44 45 53 80 00 00 
+
+ECB Ciphertext:
+EF E9 E8 8A E9 E8 E9 8A EB E4 EE 8A E9 EC E8 8A E7 E5 EE EF F9 2A AA AA 
+
+CBC Ciphertext:
+BA 53 BB 31 D8 30 D9 53 B8 5C B2 38 D1 3D D5 5F B8 5D B3 5C A5 8F 25 8F 
+
+CFB Ciphertext:
+BA 53 BB 31 D8 30 D9 53 B8 5C B2 38 D1 3D D5 5F B8 5D B3 5C A5 8F 25 8F 
+
+Key = AA
+IV  = 55
