@@ -1,0 +1,147 @@
+#include <stdio.h>
+
+/* Find GCD */
+int gcd(int a, int b)
+{
+    while (b != 0)
+    {
+        int temp = b;
+        b = a % b;
+        a = temp;
+    }
+    return a;
+}
+
+/* Extended Euclidean Algorithm */
+int extendedGCD(int a, int b, int *x, int *y)
+{
+    if (b == 0)
+    {
+        *x = 1;
+        *y = 0;
+        return a;
+    }
+
+    int x1, y1;
+
+    int g = extendedGCD(b, a % b, &x1, &y1);
+
+    *x = y1;
+    *y = x1 - (a / b) * y1;
+
+    return g;
+}
+
+/* Find modular inverse */
+int modInverse(int e, int phi)
+{
+    int x, y;
+
+    int g = extendedGCD(e, phi, &x, &y);
+
+    if (g != 1)
+    {
+        return -1;
+    }
+
+    x = x % phi;
+
+    if (x < 0)
+        x += phi;
+
+    return x;
+}
+
+int main()
+{
+    int e = 31;
+    int n = 3599;
+
+    int p = 0, q = 0;
+    int phi;
+    int d;
+
+    /* Find p and q using trial division */
+    for (p = 2; p <= n; p++)
+    {
+        if (n % p == 0)
+        {
+            q = n / p;
+
+            /* Check whether both are prime */
+            if (gcd(p, q) == 1)
+                break;
+        }
+    }
+
+    printf("RSA PRIVATE KEY CALCULATION\n");
+    printf("============================\n");
+
+    printf("Public key:\n");
+    printf("e = %d\n", e);
+    printf("n = %d\n", n);
+
+    printf("\nFactors of n:\n");
+    printf("p = %d\n", p);
+    printf("q = %d\n", q);
+
+    /* Euler's totient */
+    phi = (p - 1) * (q - 1);
+
+    printf("\nPhi(n):\n");
+    printf("phi(n) = (%d - 1)(%d - 1)\n", p, q);
+    printf("phi(n) = %d\n", phi);
+
+    /* Check gcd(e, phi) */
+    printf("\nGCD(e, phi(n)) = %d\n",
+           gcd(e, phi));
+
+    /* Find d */
+    d = modInverse(e, phi);
+
+    if (d == -1)
+    {
+        printf("\nPrivate key does not exist.\n");
+        return 0;
+    }
+
+    printf("\nPrivate exponent:\n");
+    printf("d = %d\n", d);
+
+    printf("\nPrivate key = (d, n)\n");
+    printf("Private key = (%d, %d)\n", d, n);
+
+    printf("\nVerification:\n");
+    printf("(e * d) mod phi(n) = %d\n",
+           (e * d) % phi);
+
+    return 0;
+}
+
+
+OUTPUT:
+
+RSA PRIVATE KEY CALCULATION
+============================
+Public key:
+e = 31
+n = 3599
+
+Factors of n:
+p = 59
+q = 61
+
+Phi(n):
+phi(n) = (59 - 1)(61 - 1)
+phi(n) = 3480
+
+GCD(e, phi(n)) = 1
+
+Private exponent:
+d = 3031
+
+Private key = (d, n)
+Private key = (3031, 3599)
+
+Verification:
+(e * d) mod phi(n) = 1
