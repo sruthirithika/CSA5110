@@ -1,0 +1,139 @@
+#include <stdio.h>
+
+/* Euclidean Algorithm */
+long long gcd(long long a, long long b)
+{
+    while (b != 0)
+    {
+        long long temp = b;
+        b = a % b;
+        a = temp;
+    }
+
+    return a;
+}
+
+/* Extended Euclidean Algorithm */
+long long extendedGCD(long long a, long long b,
+                      long long *x, long long *y)
+{
+    if (b == 0)
+    {
+        *x = 1;
+        *y = 0;
+        return a;
+    }
+
+    long long x1, y1;
+
+    long long g =
+        extendedGCD(b, a % b, &x1, &y1);
+
+    *x = y1;
+    *y = x1 - (a / b) * y1;
+
+    return g;
+}
+
+/* Modular inverse */
+long long modInverse(long long e, long long phi)
+{
+    long long x, y;
+
+    if (extendedGCD(e, phi, &x, &y) != 1)
+        return -1;
+
+    x = x % phi;
+
+    if (x < 0)
+        x += phi;
+
+    return x;
+}
+
+int main()
+{
+    long long n, e, m;
+    long long factor;
+    long long p, q;
+    long long phi;
+    long long d;
+
+    printf("RSA COMMON FACTOR ATTACK\n");
+    printf("=========================\n");
+
+    printf("Enter n: ");
+    scanf("%lld", &n);
+
+    printf("Enter public key e: ");
+    scanf("%lld", &e);
+
+    printf("Enter the known plaintext block M: ");
+    scanf("%lld", &m);
+
+    /* Find common factor */
+    factor = gcd(m, n);
+
+    printf("\nGCD(M, n) = %lld\n", factor);
+
+    if (factor == 1)
+    {
+        printf("\nM and n are relatively prime.\n");
+        printf("No factor of n is obtained.\n");
+        return 0;
+    }
+
+    if (factor == n)
+    {
+        printf("\nM is a multiple of n.\n");
+        printf("No useful factor is obtained.\n");
+        return 0;
+    }
+
+    /*
+       Since n = p * q,
+       the non-trivial GCD is p or q.
+    */
+
+    p = factor;
+    q = n / p;
+
+    printf("\nRSA has been factored!\n");
+
+    printf("p = %lld\n", p);
+    printf("q = %lld\n", q);
+
+    /* Calculate Euler's phi */
+    phi = (p - 1) * (q - 1);
+
+    printf("\nphi(n) = %lld\n", phi);
+
+    /* Calculate private exponent */
+    d = modInverse(e, phi);
+
+    if (d == -1)
+    {
+        printf("Private key cannot be calculated.\n");
+        return 0;
+    }
+
+    printf("\nPrivate key:\n");
+    printf("d = %lld\n", d);
+
+    printf("\nPrivate Key = (%lld, %lld)\n", d, n);
+
+    return 0;
+}
+
+OUTPUT:
+
+RSA COMMON FACTOR ATTACK
+=========================
+Enter n: 3233
+Enter public key e: 17
+Enter the known plaintext block M: 187
+
+GCD(M, n) = 1
+
+M and n are relatively prime.
+No factor of n is obtained.
