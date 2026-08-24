@@ -1,0 +1,167 @@
+#include <stdio.h>
+#include <math.h>
+
+/* Calculate GCD */
+long long gcd(long long a, long long b)
+{
+    while (b != 0)
+    {
+        long long temp = b;
+        b = a % b;
+        a = temp;
+    }
+    return a;
+}
+
+/* Extended Euclidean Algorithm */
+long long extendedGCD(long long a, long long b,
+                      long long *x, long long *y)
+{
+    if (b == 0)
+    {
+        *x = 1;
+        *y = 0;
+        return a;
+    }
+
+    long long x1, y1;
+
+    long long g = extendedGCD(b, a % b, &x1, &y1);
+
+    *x = y1;
+    *y = x1 - (a / b) * y1;
+
+    return g;
+}
+
+/* Modular inverse */
+long long modInverse(long long e, long long phi)
+{
+    long long x, y;
+
+    if (extendedGCD(e, phi, &x, &y) != 1)
+        return -1;
+
+    x = x % phi;
+
+    if (x < 0)
+        x += phi;
+
+    return x;
+}
+
+/* Simple primality test */
+int isPrime(long long n)
+{
+    if (n < 2)
+        return 0;
+
+    for (long long i = 2; i * i <= n; i++)
+    {
+        if (n % i == 0)
+            return 0;
+    }
+
+    return 1;
+}
+
+int main()
+{
+    long long p, q;
+    long long n, phi;
+    long long oldE, oldD;
+    long long newE, newD;
+
+    printf("RSA KEY REGENERATION\n");
+    printf("====================\n");
+
+    printf("Enter p: ");
+    scanf("%lld", &p);
+
+    printf("Enter q: ");
+    scanf("%lld", &q);
+
+    printf("Enter old public key e: ");
+    scanf("%lld", &oldE);
+
+    printf("Enter old private key d: ");
+    scanf("%lld", &oldD);
+
+    /* Same modulus */
+    n = p * q;
+
+    /* Euler's phi */
+    phi = (p - 1) * (q - 1);
+
+    printf("\nOriginal RSA parameters:\n");
+    printf("n   = %lld\n", n);
+    printf("phi = %lld\n", phi);
+    printf("Old e = %lld\n", oldE);
+    printf("Old d = %lld\n", oldD);
+
+    /*
+       Find a new public exponent.
+       It must be relatively prime to phi(n).
+    */
+    newE = 3;
+
+    while (newE < phi)
+    {
+        if (gcd(newE, phi) == 1)
+            break;
+
+        newE += 2;
+    }
+
+    /* Calculate new private key */
+    newD = modInverse(newE, phi);
+
+    printf("\nNew RSA key pair:\n");
+    printf("New public key  = (%lld, %lld)\n",
+           newE, n);
+
+    printf("New private key = (%lld, %lld)\n",
+           newD, n);
+
+    printf("\nVerification:\n");
+
+    printf("(newE * newD) mod phi(n) = %lld\n",
+           (newE * newD) % phi);
+
+    printf("\nSecurity Analysis:\n");
+
+    printf("The modulus n has NOT been changed.\n");
+    printf("Therefore, if the old private key was leaked,\n");
+    printf("the attacker may already know or be able to\n");
+    printf("factor n and recover future private keys.\n");
+
+    return 0;
+}
+
+OUTPUT:
+
+RSA KEY REGENERATION
+====================
+Enter p: 51
+Enter q: 63
+Enter old public key e: 17
+Enter old private key d: 2753
+
+Original RSA parameters:
+n   = 3213
+phi = 3100
+Old e = 17
+Old d = 2753
+
+New RSA key pair:
+New public key  = (3, 3213)
+New private key = (2067, 3213)
+
+Verification:
+(newE * newD) mod phi(n) = 1
+
+Security Analysis:
+The modulus n has NOT been changed.
+Therefore, if the old private key was leaked,
+the attacker may already know or be able to
+factor n and recover future private keys.
